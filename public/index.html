@@ -17,7 +17,7 @@
   <div id="chat"></div>
   <input id="input" placeholder="Type option (like 1, 2, 99) and press Enter">
 <script>
-const API = 'http://localhost:4000';
+const API = 'https://hospitable-spot.pipeops.net';
 function append(msg, who='bot'){
   const d = document.createElement('div'); d.className='msg';
   const span = document.createElement('div'); span.className = who === 'bot'? 'bot':'user';
