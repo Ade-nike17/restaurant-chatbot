@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Restaurant Chatbot</title>
+  <style>
+    body { font-family: Arial; max-width: 700px; margin: 20px auto; }
+    #chat { border: 1px solid #ccc; padding:10px; min-height:300px; height:400px; overflow:auto; }
+    .msg { margin:8px 0; }
+    .bot{ color:#fff; background:#333; padding:8px; display:inline-block; border-radius:8px; }
+    .user{ color:#000; background:#eee; padding:8px; display:inline-block; border-radius:8px; float:right; }
+    #input { width:100%; padding:8px; font-size:16px; box-sizing:border-box; }
+  </style>
+</head>
+<body>
+  <h2>Restaurant Chatbot</h2>
+  <div id="chat"></div>
+  <input id="input" placeholder="Type option (like 1, 2, 99) and press Enter">
+<script>
+const API = 'http://localhost:4000';
+function append(msg, who='bot'){
+  const d = document.createElement('div'); d.className='msg';
+  const span = document.createElement('div'); span.className = who === 'bot'? 'bot':'user';
+  span.innerHTML = msg.replace(/\n/g, '<br>');
+  d.appendChild(span);
+  document.getElementById('chat').appendChild(d);
+  document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+}
+let sessionId = localStorage.getItem('restaurant_session');
+async function sendToBot(text){
+  const res = await fetch(API + '/chat', {
+    method:'POST', headers: {'content-type':'application/json'},
+    body: JSON.stringify({ sessionId, text })
+  });
+  const data = await res.json();
+  if(data.sessionId){ sessionId = data.sessionId; localStorage.setItem('restaurant_session', sessionId); }
+  data.messages.forEach(m => append(m.text, m.from === 'bot' ? 'bot' : 'user'));
+}
+document.getElementById('input').addEventListener('keydown', async (e)=>{
+  if(e.key === 'Enter'){
+    const v = e.target.value.trim();
+    if(!v) return;
+    append(v, 'user');
+    e.target.value = '';
+    await sendToBot(v);
+  }
+});
+
+// initial welcome
+sendToBot('');
+</script>
+</body>
+</html>
