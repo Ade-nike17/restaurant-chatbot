@@ -54,7 +54,6 @@ async function bootstrapMenu(){
       { number: 3, name: 'Pounded Yam & Egusi', description: 'Served with stew', price: 2500 },
       { number: 4, name: 'Burger & Fries', description: 'Beef burger', price: 1500},
       { number: 5, name: 'Soft Drink', description: 'Coke (330ml)', price: 300 },
-      { number: 6, name: 'Spaghetti & meatballs + coleslaw', description: 'spaghetata', price: 2800}
     ];
     await MenuItem.insertMany(items);
     console.log('seeded menu');
