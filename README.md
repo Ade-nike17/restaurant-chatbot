@@ -42,8 +42,8 @@ npm install
 ### 3️⃣ Configure Environment Variables
 ```bash
 PORT=4000
-MONGODB_URI=<your_mongodb_connection_string>
-PAYSTACK_SECRET_KEY=<your_paystack_secret_key>
+MONGO_URI=<your_mongodb_connection_string>
+PAYSTACK_SECRET=<your_paystack_secret_key>
 PAYSTACK_CALLBACK=http://localhost:4000/pay/callback
 ```
 
@@ -52,6 +52,14 @@ PAYSTACK_CALLBACK=http://localhost:4000/pay/callback
 npm run start
 npm run dev
 ```
+
+### ☁️ Deploy to Render
+1. Push this repository to GitHub.
+2. In Render, create a **Web Service** from this repo.
+3. Render start command is read from `Procfile` (`web: node server.js`).
+4. Add environment variables from `sample.env.example` in Render dashboard.
+5. Set callback URL to your Render domain, for example:
+   `https://your-app.onrender.com/pay/callback`
 
 ---
 

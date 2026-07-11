@@ -41,6 +41,8 @@ const SessionSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
   currentOrderId: { type: mongoose.Types.ObjectId, default: null },
   orderHistory: [{ type: mongoose.Types.ObjectId, ref: 'Order' }],
+  // lastPrompt records what the bot last asked the user (e.g. 'menu') so we can validate next inputs
+  lastPrompt: { type: String, default: null },
 });
 const Session = mongoose.model('Session', SessionSchema);
 
@@ -100,6 +102,9 @@ app.post('/chat', async (req, res) => {
     const menu = await MenuItem.find().sort({ number: 1 });
     const lines = menu.map(m => `${m.number}. ${m.name} - ₦${m.price}${m.options?.length ? ' (options: ' + m.options.join('/') + ')' : ''}`);
     const msg = `Menu:\n${lines.join('\n')}\n\nSend the menu number to add to cart.`;
+    // record that the bot just showed the menu so numeric replies are valid
+    session.lastPrompt = 'menu';
+    await session.save();
     return res.json({ sessionId, messages: [{ from: 'bot', text: msg }] });
   }
 
@@ -191,6 +196,11 @@ app.post('/chat', async (req, res) => {
 
   const num = parseInt(input, 10);
   if(!isNaN(num)){
+    // If user hasn't been shown the menu and there's no active cart, reject numeric inputs as invalid options
+    if(!session.currentOrderId && session.lastPrompt !== 'menu'){
+      return res.json({ sessionId, messages: [{ from: 'bot', text: `Invalid option '${input}'.\n` + botWelcomeText() }] });
+    }
+
     const menuItem = await MenuItem.findOne({ number: num });
     if(!menuItem){
       return res.json({ sessionId, messages: [{ from: 'bot', text: 'Invalid menu number. Send 1 to view menu.' }] });
@@ -202,6 +212,8 @@ app.post('/chat', async (req, res) => {
     } else {
       order = await Order.create({ sessionId, items: [], total: 0, status: 'cart' });
       session.currentOrderId = order._id;
+      // once a cart is created, clear lastPrompt
+      session.lastPrompt = null;
       await session.save();
     }
 
@@ -209,6 +221,10 @@ app.post('/chat', async (req, res) => {
     order.items.push(itemObj);
     order.total = order.items.reduce((s, it) => s + (it.price * (it.quantity||1)), 0);
     await order.save();
+
+    // clear lastPrompt after a successful add
+    session.lastPrompt = null;
+    await session.save();
 
     return res.json({
       sessionId,

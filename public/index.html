@@ -4,45 +4,138 @@
   <meta charset="utf-8">
   <title>Restaurant Chatbot</title>
   <style>
-    body { font-family: Arial; max-width: 700px; margin: 20px auto; }
-    #chat { border: 1px solid #ccc; padding:10px; min-height:300px; height:400px; overflow:auto; }
-    .msg { margin:8px 0; }
-    .bot{ color:#fff; background:#333; padding:8px; display:inline-block; border-radius:8px; }
+    :root{ --brand:#2b6cb0; --muted:#666; }
+    body { font-family: Arial; max-width: 960px; margin: 20px auto; }
+    .container{ display:flex; gap:16px; }
+    #left{ flex:1 }
+    #chat { border: 1px solid #ccc; padding:12px; min-height:300px; height:420px; overflow:auto; background:#fafafa }
+    .msg { margin:8px 0; clear:both }
+    .bot{ color:#fff; background:var(--brand); padding:8px; display:inline-block; border-radius:8px; }
     .user{ color:#000; background:#eee; padding:8px; display:inline-block; border-radius:8px; float:right; }
-    #input { width:100%; padding:8px; font-size:16px; box-sizing:border-box; }
+    #controls{ margin-top:8px; display:flex; gap:8px; align-items:center }
+    button.opt{ padding:8px 12px; border-radius:6px; border:1px solid #ccc; background:white; cursor:pointer }
+    button.opt:disabled{ opacity:0.6; cursor:not-allowed }
+    #menuList{ margin-top:8px; display:flex; flex-direction:column; gap:6px }
+    .menu-item{ text-align:left }
+    #right{ width:320px; border:1px solid #ddd; padding:12px; border-radius:6px; background:#fff }
+    #orderTitle{ font-weight:600; margin-bottom:8px }
+    .order-item{ display:flex; justify-content:space-between; margin:6px 0 }
+    #toast{ position:fixed; right:20px; bottom:20px; background:#333;color:#fff;padding:8px 12px;border-radius:6px; display:none }
+    .small{ font-size:13px; color:var(--muted) }
+    .loader{ width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;display:inline-block;vertical-align:middle;margin-left:8px }
   </style>
 </head>
 <body>
   <h2>Restaurant Chatbot</h2>
-  <div id="chat"></div>
-  <input id="input" placeholder="Type option (like 1, 2, 99) and press Enter">
+  <div class="container">
+    <div id="left">
+      <div id="chat"></div>
+      <div id="controls">
+        <button class="opt" data-cmd="1">Place order</button>
+        <button class="opt" data-cmd="99">Checkout</button>
+        <button class="opt" data-cmd="98">History</button>
+        <button class="opt" data-cmd="97">View cart</button>
+        <button class="opt" data-cmd="0">Cancel</button>
+        <input id="input" placeholder="Or type option (like 1, 2, 99)" style="flex:1;padding:8px;font-size:14px;border-radius:6px;border:1px solid #ccc" />
+      </div>
+      <div id="menuList" class="small"></div>
+    </div>
+
+    <div id="right">
+      <div id="orderTitle">Order summary</div>
+      <div id="orderContent"><div class="small">Cart is empty</div></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
 <script>
-const API = 'https://hospitable-spot.pipeops.net';
+const API = window.location.origin;
+const chatEl = document.getElementById('chat');
+const inputEl = document.getElementById('input');
+const menuList = document.getElementById('menuList');
+const orderContent = document.getElementById('orderContent');
+const toast = document.getElementById('toast');
+let sessionId = localStorage.getItem('restaurant_session');
+let busy = false;
+
+function showToast(msg, ms=2500){
+  toast.textContent = msg; toast.style.display='block';
+  setTimeout(()=>{ toast.style.display='none' }, ms);
+}
+
 function append(msg, who='bot'){
   const d = document.createElement('div'); d.className='msg';
   const span = document.createElement('div'); span.className = who === 'bot'? 'bot':'user';
   span.innerHTML = msg.replace(/\n/g, '<br>');
   d.appendChild(span);
-  document.getElementById('chat').appendChild(d);
-  document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
 }
-let sessionId = localStorage.getItem('restaurant_session');
-async function sendToBot(text){
-  const res = await fetch(API + '/chat', {
-    method:'POST', headers: {'content-type':'application/json'},
-    body: JSON.stringify({ sessionId, text })
+
+function setBusy(v){
+  busy = v;
+  document.querySelectorAll('button.opt').forEach(b=>b.disabled = v);
+  inputEl.disabled = v;
+}
+
+function renderOrder(order){
+  if(!order || !order.items || order.items.length===0){ orderContent.innerHTML = '<div class="small">Cart is empty</div>'; return }
+  const frag = document.createDocumentFragment();
+  order.items.forEach(it=>{
+    const div = document.createElement('div'); div.className='order-item';
+    div.innerHTML = `<div>${it.name} x${it.quantity}</div><div>₦${it.price}</div>`;
+    frag.appendChild(div);
   });
-  const data = await res.json();
-  if(data.sessionId){ sessionId = data.sessionId; localStorage.setItem('restaurant_session', sessionId); }
-  data.messages.forEach(m => append(m.text, m.from === 'bot' ? 'bot' : 'user'));
+  const total = document.createElement('div'); total.style.marginTop='12px'; total.style.fontWeight='600'; total.textContent = 'Total: ₦' + order.total;
+  orderContent.innerHTML = ''; orderContent.appendChild(frag); orderContent.appendChild(total);
 }
-document.getElementById('input').addEventListener('keydown', async (e)=>{
+
+async function sendToBot(text){
+  if(busy) return showToast('Please wait...');
+  setBusy(true);
+  append(text, 'user');
+  try{
+    const res = await fetch(API + '/chat', {
+      method:'POST', headers: {'content-type':'application/json'},
+      body: JSON.stringify({ sessionId, text })
+    });
+    const data = await res.json();
+    if(data.sessionId){ sessionId = data.sessionId; localStorage.setItem('restaurant_session', sessionId); }
+    // display messages
+    menuList.innerHTML = '';
+    data.messages.forEach(m => {
+      append(m.text, m.from === 'bot' ? 'bot' : 'user');
+      // detect menu response and build clickable menu
+      if(m.text && m.text.startsWith('Menu:')){
+        const lines = m.text.split('\n').slice(1).filter(l=>l.trim());
+        lines.forEach(line=>{
+          const match = line.match(/^\s*(\d+)\.\s*(.+?)\s*-\s*₦(\d+)/);
+          if(match){
+            const num = match[1]; const name = match[2]; const price = match[3];
+            const btn = document.createElement('button'); btn.className='opt menu-item'; btn.textContent = `${num}. ${name} — ₦${price}`;
+            btn.addEventListener('click', ()=> sendToBot(num));
+            menuList.appendChild(btn);
+          }
+        });
+      }
+    });
+    // update order summary if provided
+    if(data.order) renderOrder(data.order);
+    setBusy(false);
+  }catch(err){
+    console.error(err); showToast('Network error'); setBusy(false);
+  }
+}
+
+// wire option buttons
+document.querySelectorAll('button.opt').forEach(b=>{
+  b.addEventListener('click', ()=> sendToBot(b.getAttribute('data-cmd')));
+});
+
+inputEl.addEventListener('keydown', async (e)=>{
   if(e.key === 'Enter'){
-    const v = e.target.value.trim();
-    if(!v) return;
-    append(v, 'user');
-    e.target.value = '';
-    await sendToBot(v);
+    const v = e.target.value.trim(); if(!v) return; e.target.value=''; await sendToBot(v);
   }
 });
 
