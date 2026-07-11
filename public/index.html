@@ -9,9 +9,11 @@
     .container{ display:flex; gap:16px; }
     #left{ flex:1 }
     #chat { border: 1px solid #ccc; padding:12px; min-height:300px; height:420px; overflow:auto; background:#fafafa }
-    .msg { margin:8px 0; clear:both }
+    .msg { margin:8px 0; display:flex; }
+    .msg.bot-msg { justify-content:flex-start; }
+    .msg.user-msg { justify-content:flex-end; }
     .bot{ color:#fff; background:var(--brand); padding:8px; display:inline-block; border-radius:8px; }
-    .user{ color:#000; background:#eee; padding:8px; display:inline-block; border-radius:8px; float:right; }
+    .user{ color:#000; background:#eee; padding:8px; display:inline-block; border-radius:8px; }
     #controls{ margin-top:8px; display:flex; gap:8px; align-items:center }
     button.opt{ padding:8px 12px; border-radius:6px; border:1px solid #ccc; background:white; cursor:pointer }
     button.opt:disabled{ opacity:0.6; cursor:not-allowed }
@@ -65,7 +67,8 @@ function showToast(msg, ms=2500){
 }
 
 function append(msg, who='bot'){
-  const d = document.createElement('div'); d.className='msg';
+  const d = document.createElement('div');
+  d.className = who === 'bot' ? 'msg bot-msg' : 'msg user-msg';
   const span = document.createElement('div'); span.className = who === 'bot'? 'bot':'user';
   span.innerHTML = msg.replace(/\n/g, '<br>');
   d.appendChild(span);
